@@ -28,7 +28,8 @@
 ```
 
 - Unit tests: 49, all passing. `PacketCodecTest` 18, `BarrierClientTest` 12, `BarrierServerTrustManagerTest` 7, `HostShortcutsTest` 8, `BarrierKeyMapTest` 4.
-- Signing: release builds use the keystore at `/home/chris/Android/keystore/barrier-release.jks` (alias `barrier`), which lives outside the repo. Without it, the release build is unsigned, which is what F-Droid expects. Passwords are kept outside the repo.
+- Signing: release builds use the keystore at `/home/chris/Android/keystore/barrier-release.jks` (alias `barrier`), which lives outside the repo. The keystore password is read from the Gradle property `barrierReleaseStorePassword` in `~/.gradle/gradle.properties`, never from a tracked file. Without the keystore or the property, the release build is unsigned, which is what F-Droid expects.
+- **Never commit secrets.** Keystores, passwords, and `gradle.properties` or `local.properties` files stay out of git. The check in step 5 must pass before any push. A password was committed in the 0.1.0 history and was scrubbed from every ref after 0.1.3, which changed the commit IDs of `master` and the tags.
 - Check the signer with `apksigner verify --print-certs`. It should show `CN=BarrierAndroid`.
 
 ### Cutting a release
@@ -37,8 +38,15 @@
 2. Update the 0.1.x references in `README.md`, `docs/installation.md` (APK link, SHA-256, `versionCode`), and `docs/limitations.md` (version line).
 3. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 4. Build the release APK, copy it to `/tmp/opencode/barrier-android-<version>.apk`, and record its SHA-256.
-5. Commit ("Release: <version>"), tag `<version>` with an annotated tag, push `master` and the tag.
-6. `gh release create <version> <apk> --repo cpendlebury/barrier-android-client --title "Barrier Android Client <version>" --notes-file <notes>`, then confirm the asset digest matches the docs.
+5. Secret check. Each command must print nothing. Stop and fix if any prints a line:
+   ```bash
+   git ls-files | grep -E '\.(jks|keystore|p12)$|(^|/)local\.properties$'
+   git grep -nE '(storePassword|keyPassword|Password)[[:space:]]*=[[:space:]]*"' HEAD
+   git diff --cached | grep -nE 'Password[[:space:]]*='
+   ```
+   The third command runs against the staged release diff, before the commit.
+6. Commit ("Release: <version>"), tag `<version>` with an annotated tag, push `master` and the tag.
+7. `gh release create <version> <apk> --repo cpendlebury/barrier-android-client --title "Barrier Android Client <version>" --notes-file <notes>`, then confirm the asset digest matches the docs.
 
 ## Architecture in one paragraph
 
