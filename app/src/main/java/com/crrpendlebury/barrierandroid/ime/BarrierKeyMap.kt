@@ -104,6 +104,17 @@ object BarrierKeyMap {
     /** True if [keyId] is a modifier key whose state should be tracked. */
     fun isModifier(keyId: Int): Boolean = keyId in 0xEFE1..0xEFEE
 
+    /**
+     * True if [keyId] is Page Up or Page Down, including the keypad variants.
+     * The caller decides whether to scroll the page or forward the key; see
+     * [isPageDown] for the direction.
+     */
+    fun isPageKey(keyId: Int): Boolean =
+        keyId == 0xEF55 || keyId == 0xEF56 || keyId == 0xEF9A || keyId == 0xEF9B
+
+    /** True if [keyId] is Page Down (or keypad Page Down), false for Page Up. Only meaningful when [isPageKey] is true. */
+    fun isPageDown(keyId: Int): Boolean = keyId == 0xEF56 || keyId == 0xEF9B
+
     /** True if [keyId] is Back (Escape or Alt+Left) — handled as Android Back. */
     fun isBackKey(keyId: Int, mask: Int): Boolean =
         keyId == 0xEF1B || (keyId == 0xEF51 && (mask and 0x0004) != 0)

@@ -58,6 +58,10 @@ When enabling the accessibility service on a sideloaded app, Android shows a war
 
 App shortcuts are delivered as key events to the focused text field, so they need a field with focus. Not every app honours synthetic key events with Ctrl or Alt held. Those limits are in [limitations](limitations.md#keyboard).
 
+## Ctrl+C, Ctrl+X, or Ctrl+V does nothing in a terminal
+
+These chords act on an editable field only. With no field focused they are sent to the app as normal keys, so a terminal gets `^C`, `^X`, and `^V`. To paste into a terminal use Ctrl+Shift+V. Copying text out of a terminal from the host is not supported; select the text on the phone.
+
 ## Scrolling does nothing in one app
 
 Scroll is an injected swipe. Apps that ignore injected gestures will not scroll. Try the same wheel in another app to confirm the connection is fine.
@@ -93,7 +97,7 @@ Workaround: use another file manager, such as Fossify File Manager.
 ## Mouse movement issues
 
 - Mouse movement sends no gesture to the phone; only clicks and scrolls do. The injected position is mirrored onto a visible cursor overlay that adds a translucent window hosting a standard arrow in the accessibility service; the arrow is a classic pointer with a white fill and black outline so it stays visible on light and dark content.
-- Scroll direction comes from the host wheel deltas: wheel forward (`yDelta` positive) scrolls the page up, wheel back scrolls it down, and `xDelta` drives horizontal scroll. Each event is a fixed 200 px swipe over 100 ms because `GestureDescription` carries no axis or delta data. Host right click (3) and the back button (4) fire the BACK global action; the forward button (5) is declined (no public forward action). Host Meta/Alt chords map to Home, recents, notifications, quick settings, lock screen, and screenshot (see [usage](usage.md#keyboard-shortcuts)).
+- Scroll direction comes from the host wheel deltas: wheel forward (`yDelta` positive) scrolls the page up, wheel back scrolls it down, and `xDelta` drives horizontal scroll. Each event is a swipe over 100 ms covering 20% of the display height, because `GestureDescription` carries no axis or delta data. Host right click (3) and the back button (4) fire the BACK global action; the forward button (5) is declined (no public forward action). Host Meta/Alt chords map to Home, recents, notifications, quick settings, lock screen, and screenshot (see [usage](usage.md#keyboard-shortcuts)).
 
 ### Screen does not wake
 
@@ -132,4 +136,4 @@ The app does not depend on `appcompat`. If you add it, ensure it's cached or bui
 
 ## Tests pass but the phone does nothing
 
-The 48 unit tests drive `BarrierClient` through `FakeBarrierTransport`, and the packet and shortcut tests run pure Kotlin. None of them start `BarrierForegroundService`, open a socket, or enable an accessibility service. A passing test suite does not show that the app works on a device; the device checks in [limitations](limitations.md) do.
+The 49 unit tests drive `BarrierClient` through `FakeBarrierTransport`, and the packet and shortcut tests run pure Kotlin. None of them start `BarrierForegroundService`, open a socket, or enable an accessibility service. A passing test suite does not show that the app works on a device; the device checks in [limitations](limitations.md) do.

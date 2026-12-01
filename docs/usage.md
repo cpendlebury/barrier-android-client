@@ -39,7 +39,9 @@ Mouse wheel events scroll at the cursor position:
 - Wheel back scrolls the page down.
 - Horizontal wheel events (`xDelta`) scroll sideways. These are not validated on device.
 
-Each wheel notch is a fixed 200 px swipe. Some apps ignore injected swipes and will not scroll.
+Each wheel notch swipes 20% of the display height (20% of the width for horizontal wheel events). Some apps ignore injected swipes and will not scroll.
+
+**Page Up** and **Page Down** scroll one page at the cursor when no editable field has focus. The app's own scrollable view under the cursor scrolls by its own page size. If that view does not expose a scroll action, the phone swipes 40% of the display height instead. When an editable field has focus, the keys go to the app as normal keys, so its own paging applies. A terminal without an editable field gets the page scroll, not the key.
 
 ## Typing
 
@@ -70,10 +72,12 @@ Meta alone (app drawer), Meta+A (assistant), and Meta+/ (keyboard shortcuts) are
 The clipboard is shared in both directions, with two steps.
 
 - **From the server to the phone**: copy text on the server. It is pushed to the phone and stored in the device clipboard. Nothing is typed into a field.
-- **Pasting on the phone**: press Ctrl+V on the host with a text field focused on the phone. The stored clipboard is committed into the field.
-- **From the phone to the server**: press Ctrl+C or Ctrl+X on the host with an editable field focused on the phone. Ctrl+C copies the field's text into the device clipboard. Ctrl+X copies it and clears the field. The text is sent to the server when the server asks the phone for its clipboard, which is how Barrier fetches it.
+- **Pasting on the phone**: press Ctrl+V on the host with a text field focused on the phone. The stored clipboard is committed into the field. Ctrl+Shift+V does the same with any input focused, including a terminal such as Termux.
+- **From the phone to the server**: press Ctrl+C or Ctrl+X on the host with an editable field focused on the phone. Ctrl+C copies the field's text into the device clipboard. Ctrl+X copies it and clears the field. Ctrl+Shift+C copies the same way. The text is sent to the server when the server asks the phone for its clipboard, which is how Barrier fetches it.
 
-Host Ctrl+C, Ctrl+X, and Ctrl+V use key ids `0x63` (C), `0x78` (X), and `0x76` (V) with the Control modifier. Copy and cut work only when an editable field has focus on the phone.
+Host Ctrl+C, Ctrl+X, and Ctrl+V use key ids `0x63` (C), `0x78` (X), and `0x76` (V) with the Control modifier. Ctrl+Shift+V adds the Shift modifier. Copy and cut work only when an editable field has focus on the phone. With no editable field focused, Ctrl+C, Ctrl+X, Ctrl+V, and Ctrl+Shift+C are sent to the app as normal keys, so a terminal gets `^C`, `^X`, and `^V`.
+
+Copying text out of a terminal from the host is not supported. Select the text on the phone instead.
 
 Clipboard sharing can be turned off by the server (`CLPS` option). In that case no clipboard data is sent or stored.
 

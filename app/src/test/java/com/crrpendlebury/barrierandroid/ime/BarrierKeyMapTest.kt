@@ -2,6 +2,8 @@ package com.crrpendlebury.barrierandroid.ime
 
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -30,5 +32,14 @@ class BarrierKeyMapTest {
     @Test
     fun unknownCharactersHaveNoKeyCode() {
         assertEquals(0, BarrierKeyMap.keyCodeForPrintable(0xE9))
+    }
+
+    @Test
+    fun pageUpAndPageDownAreRecognisedWithTheirDirection() {
+        assertTrue(BarrierKeyMap.isPageKey(0xEF55))
+        assertTrue(BarrierKeyMap.isPageKey(0xEF56))
+        assertFalse(BarrierKeyMap.isPageDown(0xEF55))
+        assertTrue(BarrierKeyMap.isPageDown(0xEF56))
+        assertFalse(BarrierKeyMap.isPageKey(0xEF51))
     }
 }

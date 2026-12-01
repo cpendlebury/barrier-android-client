@@ -67,7 +67,7 @@ The tested device is a Google Pixel 8a running GrapheneOS on Android 17 (build 2
 ./gradlew :app:testDebugUnitTest
 ```
 
-That runs the JVM unit tests only. There are no instrumented tests that talk to a Barrier server or an accessibility service. Expected result with the current tree: 48 tests, 0 failures.
+That runs the JVM unit tests only. There are no instrumented tests that talk to a Barrier server or an accessibility service. Expected result with the current tree: 49 tests, 0 failures.
 
 ## Names you will see
 

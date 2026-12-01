@@ -14,7 +14,8 @@
 - **Tested device**: Google Pixel 8a, GrapheneOS, Android 17 (build 2026100201). It is the only device tested.
 - **Confirmed on device** (0.1.2 session): cursor overlay follows the host pointer; left click; right click and the back button go back; wheel scrolls in both directions; host input wakes the screen; Print Screen and Meta+Ctrl+S screenshot; Meta+L lock; Meta+H Home; Alt+Tab and Meta+Tab recents; Meta+S quick settings; Meta+N notification shade. Earlier sessions confirmed the handshake over TLS with fingerprint pinning, clipboard copy and paste chords, and keystrokes through the Barrier keyboard.
 - **Not yet validated on device**: horizontal wheel scroll; Ctrl+L, Ctrl+PageDown, and Alt+Left in a browser with a focused field; reconnect after a server drop; screensaver hide; wake on any other device or ROM.
-- **Known gaps** (see `docs/limitations.md`): no real system pointer, so taps, drags, and scrolls are accessibility gestures; scroll is a fixed 200 px swipe per notch; the forward button is declined (no public API); Meta alone, Meta+A, and Meta+/ are unmapped; keystrokes need the Barrier keyboard; wake uses a deprecated flag; the stock Files app does not open folders from a tap on the test device.
+- **Unreleased changes since 0.1.2** (not yet on device): wheel scroll is 20% of the display height per notch (was a fixed 200 px; 40% scrolled a full page); Ctrl+C, Ctrl+X, and Ctrl+V act on an editable field only, and otherwise reach the app as keys (so Termux gets `^C`); Ctrl+Shift+V pastes into any focused input; Page Up and Page Down scroll one page when no editable field has accessibility focus. The first choice is `ACTION_SCROLL_FORWARD`/`BACKWARD` on the deepest scrollable view under the cursor. The fallback is a 300 ms swipe over 40% of the display height. An 80% swipe at 100 ms flung to the end of the list. Requested by user feedback from a Galaxy S23 tester, who could not be asked to retest.
+- **Known gaps** (see `docs/limitations.md`): no real system pointer, so taps, drags, and scrolls are accessibility gestures; scroll is a share of the screen per notch; the forward button is declined (no public API); Meta alone, Meta+A, and Meta+/ are unmapped; keystrokes need the Barrier keyboard; wake uses a deprecated flag; the stock Files app does not open folders from a tap on the test device.
 
 ## Build, test, release
 
@@ -26,7 +27,7 @@
 ./gradlew :app:assembleRelease --offline -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease
 ```
 
-- Unit tests: 48, all passing. `PacketCodecTest` 18, `BarrierClientTest` 12, `BarrierServerTrustManagerTest` 7, `HostShortcutsTest` 8, `BarrierKeyMapTest` 3.
+- Unit tests: 49, all passing. `PacketCodecTest` 18, `BarrierClientTest` 12, `BarrierServerTrustManagerTest` 7, `HostShortcutsTest` 8, `BarrierKeyMapTest` 4.
 - Signing: release builds use the keystore at `/home/chris/Android/keystore/barrier-release.jks` (alias `barrier`), which lives outside the repo. Without it, the release build is unsigned, which is what F-Droid expects. Passwords are kept outside the repo.
 - Check the signer with `apksigner verify --print-certs`. It should show `CN=BarrierAndroid`.
 

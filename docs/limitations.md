@@ -28,7 +28,9 @@ Confirmed by the maintainer on a Google Pixel 8a running GrapheneOS, over a live
 ### Pointer and gestures
 
 - **There is no real system pointer.** Taps, drags, and scrolls are accessibility gestures (`dispatchGesture`). The framework cannot hold a real button down across calls, so a drag is approximated with a chain of short continuing strokes.
-- **Scroll distance is fixed.** Each wheel event is a 200 px swipe over 100 ms, whatever the size of the host's wheel delta. Horizontal wheel events (`xDelta`) use the same swipe and are not validated on device.
+- **Scroll distance is a share of the screen.** Each wheel event is a swipe over 100 ms covering 20% of the display height, whatever the size of the host's wheel delta. Horizontal wheel events (`xDelta`) cover 20% of the width. This replaced a fixed 200 px swipe in 0.1.2; the change is not yet confirmed on device.
+- **Page Up and Page Down** scroll one page at the cursor when no editable field has accessibility focus. The first choice is `ACTION_SCROLL_FORWARD` or `ACTION_SCROLL_BACKWARD` on the deepest scrollable view under the cursor, so the app sets the distance. If no such view accepts the action, a 300 ms swipe over 40% of the display height is used. This is not yet confirmed on device. With a field focused they are forwarded as keys. The text input connection is not used for this decision, because it stays open in apps with no focused field. Not yet confirmed on device.
+- **Empty server clipboard is ignored.** A `DCLP` with no data does not overwrite the phone clipboard. The server sends one on screen switches when its own clipboard is empty.
 - **Some apps ignore injected scroll gestures**, so they may not scroll at all.
 - **Stock Files does not open folders from a tap.** Observed on the test device (Pixel 8a, GrapheneOS, Android 17) in the stock Android Files app (`com.android.documentsui`): tapping a folder shows press feedback, but the folder does not open. Fossify File Manager works from the same tap. Experiments with press duration, node-click on release, and a Files-only `ACTION_CLICK` did not fix it. Whether other devices show it is not known. See [troubleshooting](troubleshooting.md#stock-files-app-does-not-open-folders).
 
@@ -46,8 +48,9 @@ Confirmed by the maintainer on a Google Pixel 8a running GrapheneOS, over a live
 
 ### Clipboard and text
 
-- **Server clipboard is stored, not pasted.** When the server pushes clipboard data, the phone stores it in the device clipboard. Nothing is typed into a field. A host Ctrl+V pastes it into the focused field.
-- **Host Ctrl+C and Ctrl+X** read or clear the focused editable field through the accessibility service. They do nothing when no editable field has focus.
+- **Server clipboard is stored, not pasted.** When the server pushes clipboard data, the phone stores it in the device clipboard. Nothing is typed into a field. A host Ctrl+V pastes it into the focused field, and Ctrl+Shift+V pastes it into any focused input, terminals included.
+- **Host Ctrl+C and Ctrl+X** read or clear the focused editable field through the accessibility service. With no editable field focused they are forwarded to the app as keys, so a terminal receives `^C` and `^X`. Ctrl+V does the same when no field is focused. Ctrl+Shift+C copies from a field and is forwarded otherwise.
+- **Copying out of a terminal is not supported from the host.** Termux and similar apps select text on the phone by touch. The host cannot make that selection, and the accessibility tree is not checked for terminal text.
 - `injectText` replaces a field's whole contents (`ACTION_SET_TEXT`). It is not used by the clipboard path. Appending would need the current text read and rewritten.
 
 ### Screen wake
@@ -80,7 +83,7 @@ Confirmed by the maintainer on a Google Pixel 8a running GrapheneOS, over a live
 
 ## Tests
 
-The JVM unit tests are the tested surface. There are 48 of them:
+The JVM unit tests are the tested surface. There are 49 of them:
 
 | Suite | Tests | Covers |
 |-------|-------|--------|
@@ -88,7 +91,7 @@ The JVM unit tests are the tested surface. There are 48 of them:
 | `BarrierClientTest` | 12 | Handshake, keepalive, input and clipboard events, options, reconnect, using `FakeBarrierTransport` |
 | `BarrierServerTrustManagerTest` | 7 | Fingerprint pinning and trust on first use |
 | `HostShortcutsTest` | 8 | Host chord matching for system actions |
-| `BarrierKeyMapTest` | 3 | Printable key id to Android key code |
+| `BarrierKeyMapTest` | 4 | Printable key id to Android key code; Page Up and Page Down ids |
 
 The unit tests do not open a socket, start the service, or enable an accessibility service. They do not prove the app works on a device. The device checks above do.
 

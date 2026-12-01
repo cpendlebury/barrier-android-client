@@ -71,7 +71,8 @@ Barrier server (TCP, port 24800 by default)
             keys     -> HostShortcuts.match
                         -> global action (Home, recents, shade, ...)
                         -> BarrierIME commitText / sendKey, when a field has focus
-                        -> copy / cut / paste chords
+                        -> clipboard chords (handleClipboardChord)
+                        -> Page Up / Page Down -> pageScroll, when no connection
 ```
 
 Pointer injection has three parts:
@@ -96,7 +97,8 @@ Without an input connection, ordinary keys are dropped. `ImeSwitcher` switches t
 
 - `CCLP` (server asks for the phone's clipboard) calls `readClipboardBytes` in `MainActivity` and replies `DCLP`.
 - `DCLP` (server pushes clipboard) stores the text in the device clipboard with `ClipboardManager`. Nothing is typed into a field.
-- Host Ctrl+C and Ctrl+X read or clear the focused field through `copyFocusedEditableText` and `cutFocusedEditableText`. Host Ctrl+V calls `BarrierIME.paste`, which commits the device clipboard into the focused field.
+- `handleClipboardChord` decides. Host Ctrl+C, Ctrl+X, and Ctrl+V act only when `BarrierAccessibilityService.hasFocusedEditableField` is true. Otherwise they are forwarded as keys, so a terminal receives `^C`. Ctrl+C and Ctrl+X go through `copyFocusedEditableText` and `cutFocusedEditableText`, and paste goes through `BarrierIME.paste`. Ctrl+Shift+V always pastes.
+- A consumed key-down is recorded in `consumedClipboardKeys`, so its key-up and repeats are swallowed too. Forwarded keys are not recorded, so their key-up goes through.
 
 ## Client state machine
 

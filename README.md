@@ -18,7 +18,7 @@ Version 0.1.2 works with a real Barrier server on a Google Pixel 8a running Grap
 - Host shortcuts: Home, recent apps, notification shade, quick settings, lock screen, and screenshot.
 - Keystrokes into a focused text field through the Barrier keyboard, and the clipboard in both directions.
 
-Known gaps, and what is not verified on other devices, are listed in [Status and limitations](docs/limitations.md). The main ones: no real system pointer (taps, drags, and scrolls are accessibility gestures), a fixed scroll distance per wheel notch, no forward button, and screen wake that depends on the device.
+Known gaps, and what is not verified on other devices, are listed in [Status and limitations](docs/limitations.md). The main ones: no real system pointer (taps, drags, and scrolls are accessibility gestures), a scroll distance per wheel notch, no forward button, and screen wake that depends on the device.
 
 ## Features
 
@@ -28,7 +28,8 @@ Known gaps, and what is not verified on other devices, are listed in [Status and
 - **Scrolling**: wheel events become swipes at the cursor position, in both directions.
 - **Buttons**: right click and the back button go back. The forward button is declined.
 - **Keyboard**: a Barrier input method (IME) delivers keystrokes into focused fields, with modifiers. Host shortcuts (Home, recent apps, notifications, quick settings, lock screen, screenshot) run as system actions without a focused field.
-- **Clipboard**: server clipboard is stored on the phone; host Ctrl+C, Ctrl+X, and Ctrl+V copy, cut, and paste.
+- **Clipboard**: server clipboard is stored on the phone. Host Ctrl+C, Ctrl+X, and Ctrl+V copy, cut, and paste in editable fields; with no field focused they reach the app as keys, so a terminal gets `^C`. Ctrl+Shift+V pastes into terminals too.
+- **Page Up and Page Down**: scroll one page at the cursor when no text field or terminal is focused.
 - **Foreground service**: keeps the session running while the app is in the background, with a notification, a CPU wake lock, and a Wi-Fi lock. Host input wakes the screen.
 - **Debug logging**: an opt-in log file for reporting problems. Off by default.
 
@@ -73,7 +74,7 @@ See [Usage](docs/usage.md) for the full walkthrough.
 ## Known limitations
 
 - **No real system pointer.** Taps, drags, and scrolls are injected as accessibility gestures. The framework cannot hold a button down across calls, so a drag is approximated.
-- **Fixed scroll distance.** Each wheel notch is a 200 px swipe. Some apps ignore injected swipes.
+- **Scroll distance is a share of the screen.** Each wheel notch swipes 20% of the display height (20% of the width sideways). Some apps ignore injected swipes.
 - **No forward button.** Android has no public forward action.
 - **Keyboard needs the Barrier keyboard.** Keystrokes are delivered through the Barrier input method. App shortcuts such as Ctrl+L need a focused text field.
 - **Some chords are unmapped.** Meta alone (app drawer), Meta+A (assistant), and Meta+/ (keyboard shortcuts).

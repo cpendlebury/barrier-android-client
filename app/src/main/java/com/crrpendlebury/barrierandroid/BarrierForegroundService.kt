@@ -140,10 +140,15 @@ class BarrierForegroundService : Service() {
                 lock.release()
             }
             lock.acquire(SCREEN_WAKE_HOLD_MS)
-            BarrierAccessibilityService.log(
-                this@BarrierForegroundService,
-                "input event: ${event.javaClass.simpleName}; screenWake wasHeld=$wasHeld; held=${lock.isHeld}; interactive=$interactive; keyguardLocked=$keyguardLocked; keyguardSecure=$keyguardSecure",
-            )
+            // Pointer moves with the screen on are not logged: they arrive many
+            // times a second and would fill the debug log in a minute of use.
+            val isPointerMove = event is BarrierInputEvent.MouseMove || event is BarrierInputEvent.MouseRelativeMove
+            if (!isPointerMove || !interactive) {
+                BarrierAccessibilityService.log(
+                    this@BarrierForegroundService,
+                    "input event: ${event.javaClass.simpleName}; screenWake wasHeld=$wasHeld; held=${lock.isHeld}; interactive=$interactive; keyguardLocked=$keyguardLocked; keyguardSecure=$keyguardSecure",
+                )
+            }
             connectionListener?.onInputEvent(event)
         }
 

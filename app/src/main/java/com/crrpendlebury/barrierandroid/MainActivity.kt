@@ -62,6 +62,7 @@ import com.crrpendlebury.barrierandroid.ime.BarrierKeyMap
 import com.crrpendlebury.barrierandroid.ime.HostShortcut
 import com.crrpendlebury.barrierandroid.ime.HostShortcuts
 import com.crrpendlebury.barrierandroid.ime.ImeSwitcher
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
 
@@ -81,6 +82,13 @@ class MainActivity : ComponentActivity() {
 
     private var lastPointerX = 0f
     private var lastPointerY = 0f
+
+    /**
+     * Barrier key ids whose key-down was consumed by [handleClipboardChord].
+     * Their key-up and repeats are swallowed too. Set is concurrent because key
+     * events arrive on the client's coroutine, not the main thread.
+     */
+    private val consumedClipboardKeys: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 
     private val barrierClientListener = object : BarrierClientListener {
         override fun onStateChanged(state: BarrierClientState) {
@@ -403,6 +411,12 @@ class MainActivity : ComponentActivity() {
         // is deliberately NOT injected into whatever field happens to be
         // focused; delivery into a field is an explicit paste action, not an
         // arrival side effect.
+        // An empty payload is ignored rather than stored. The server sends one
+        // whenever its own clipboard is empty, for example on a screen switch,
+        // and storing it would erase text the user copied on the phone. The log
+        // showed this as "clipboard data received from server: 0 bytes" directly
+        // before "paste: clipboard empty".
+        if (packet.data.isEmpty()) return
         val text = String(packet.data, 0, packet.data.size, Charsets.UTF_8)
         runOnUiThread {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -471,6 +485,10 @@ class MainActivity : ComponentActivity() {
      * keys held with Ctrl, Alt, or Meta go to the focused field as key events
      * (for example Ctrl+L), so the app's own shortcuts can see them; with no
      * focused field there is no input connection and they are not delivered.
+     *
+     * Clipboard chords are checked next (see [handleClipboardChord]). Page Up
+     * and Page Down scroll a page when there is no input connection, and are
+     * forwarded otherwise.
      */
     private fun handleBarrierKey(keyId: Int, modifierMask: Int, action: Int, isRepeat: Boolean = false) {
         val ime = BarrierIME.instance
@@ -514,26 +532,18 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        // Host Ctrl+C (copy) / Ctrl+X (cut) / Ctrl+V (paste): source from the
-        // focused editable field via the accessibility service and land in the
-        // Android clipboard, so a later host Ctrl+V (paste) delivers it. Copy
-        // keeps the field; cut clears it (no selection-capable action exists).
-        // Keysyms are lowercase: Ctrl+C=0x63, Ctrl+X=0x78, Ctrl+V=0x76.
-        if ((modifierMask and 0x0002) != 0 && keyId == 0x63) {
-            if (isDown) {
-                BarrierAccessibilityService.instance?.copyFocusedEditableText()
-            }
+        if (handleClipboardChord(keyId, modifierMask, isDown, isRepeat)) {
             return
         }
-        if ((modifierMask and 0x0002) != 0 && keyId == 0x78) {
+
+        // Page Up and Page Down scroll one page at the cursor unless an editable
+        // field has accessibility focus. The input connection cannot be used for
+        // this: the debug log shows conn=true in apps with no focused field, so
+        // the keys were forwarded and ignored there. A focused field keeps the
+        // key so the app's own paging still applies.
+        if (BarrierKeyMap.isPageKey(keyId) && BarrierAccessibilityService.instance?.hasFocusedEditableField() != true) {
             if (isDown) {
-                BarrierAccessibilityService.instance?.cutFocusedEditableText()
-            }
-            return
-        }
-        if ((modifierMask and 0x0002) != 0 && keyId == 0x76) {
-            if (isDown) {
-                BarrierIME.instance?.paste()
+                BarrierAccessibilityService.instance?.pageScroll(lastPointerX, lastPointerY, BarrierKeyMap.isPageDown(keyId))
             }
             return
         }
@@ -566,6 +576,50 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * Handles the host clipboard chords. Returns true when the key was consumed
+     * here, and false when it should be forwarded to the app as a normal key.
+     *
+     * Ctrl+Shift+V pastes the phone clipboard into whatever has an input
+     * connection, terminals included. Ctrl+C, Ctrl+X, and Ctrl+V act on a focused
+     * editable field only. With no field focused they are forwarded, so a
+     * terminal receives `^C`, `^X`, and `^V`. Copy and cut go through the
+     * accessibility service; paste goes through [BarrierIME.paste].
+     *
+     * The key-down decides, and the matching key-up is swallowed only when the
+     * key-down was consumed. Repeats of a consumed key are swallowed too, so a
+     * held chord does not copy or paste again. Without this, a focus change
+     * between down and up would leave an unpaired key event in the app.
+     */
+    private fun handleClipboardChord(keyId: Int, modifierMask: Int, isDown: Boolean, isRepeat: Boolean): Boolean {
+        if (!isDown && consumedClipboardKeys.remove(keyId)) return true
+        if (isDown && isRepeat && keyId in consumedClipboardKeys) return true
+        if ((modifierMask and CONTROL_MASK) == 0) return false
+
+        // Barrier sends a letter with Shift held as its uppercase keysym, so
+        // Ctrl+Shift+V arrives as 0x56, not 0x76. Compare on the lowercase id.
+        val letter = if (keyId in 0x41..0x5A) keyId + 0x20 else keyId
+        // An uppercase id means Shift was held on the server, even if the mask
+        // bit is missing. Ctrl+Shift+V arrived as a literal ^V in Termux with
+        // the bit missing, so the id is checked too.
+        val shiftHeld = (modifierMask and SHIFT_MASK) != 0 || keyId in 0x41..0x5A
+        val pasteAnywhere = letter == KEY_V && shiftHeld
+        val fieldOnly = letter == KEY_C || letter == KEY_X || letter == KEY_V
+        if (!pasteAnywhere && !fieldOnly) return false
+        if (!isDown) return false
+
+        val service = BarrierAccessibilityService.instance
+        if (!pasteAnywhere && service?.hasFocusedEditableField() != true) return false
+
+        when (letter) {
+            KEY_C -> service?.copyFocusedEditableText()
+            KEY_X -> service?.cutFocusedEditableText()
+            else -> BarrierIME.instance?.paste()
+        }
+        consumedClipboardKeys.add(keyId)
+        return true
+    }
+
+    /**
      * Runs a phone system action for a host chord through the accessibility
      * service's global actions. Logged so a retest can tell a matched chord
      * apart from a rejected action; `performGlobalAction` returns false on
@@ -588,5 +642,12 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** Barrier Control, Alt, Meta, and Super bits. A printable key with any of these is a chord. */
         const val CHORD_MODIFIER_MASK = 0x0002 or 0x0004 or 0x0008 or 0x0010
+        const val SHIFT_MASK = 0x0001
+        const val CONTROL_MASK = 0x0002
+
+        /** Barrier key ids for the letters in the clipboard chords (lowercase keysyms). */
+        const val KEY_C = 0x63
+        const val KEY_X = 0x78
+        const val KEY_V = 0x76
     }
 }

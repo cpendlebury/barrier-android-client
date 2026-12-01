@@ -122,7 +122,6 @@ class BarrierIME : InputMethodService() {
         if (mask and 0x0004 != 0) m = m or KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
         if (mask and 0x0008 != 0) m = m or KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON
         metaState = m
-        log(this, "updateModifiers mask=$mask metaState=$m")
     }
 
     /** Clears modifier state (e.g. on key up of a modifier). */

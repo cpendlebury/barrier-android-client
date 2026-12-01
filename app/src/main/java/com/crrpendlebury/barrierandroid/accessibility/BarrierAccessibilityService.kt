@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -163,7 +164,7 @@ class BarrierAccessibilityService : AccessibilityService() {
      *   wheel deltas arrive as [scrollXDelta] / [scrollYDelta] and select the
      *   direction: a positive `yDelta` (wheel forward) moves the finger down so
      *   the page scrolls up, and a negative `yDelta` (wheel back) scrolls down.
-     *   The distance is one [SCROLL_DISTANCE_PX] step per scroll event;
+     *   The distance is [WHEEL_SCROLL_FRACTION] of the display size per scroll event;
      *   [GestureDescription] carries no axis or delta data, so the signed delta
      *   is expressed as the direction of the stroke. A both-zero delta is a
      *   no-op and dispatches nothing.
@@ -198,7 +199,6 @@ class BarrierAccessibilityService : AccessibilityService() {
                 showCursor(x, y)
             }
             MotionEvent.ACTION_MOVE -> {
-                logVerbose(this, "injectPointer ACTION_MOVE x=$x y=$y")
                 showCursor(x, y)
             }
             MotionEvent.ACTION_SCROLL -> {
@@ -309,7 +309,7 @@ class BarrierAccessibilityService : AccessibilityService() {
      * content moves opposite to the finger, so a wheel-forward event needs the
      * finger to move down (stroke ends below its start). [GestureDescription]
      * carries no axis or delta data, so the signed delta sets the direction of a
-     * straight stroke of [SCROLL_DISTANCE_PX] per event. A both-zero delta means
+     * straight stroke of [WHEEL_SCROLL_FRACTION] of the display per event. A both-zero delta means
      * there is nothing to scroll and no gesture is produced.
      *
      * The stroke start is clamped so both ends lie on the display. An anchor near
@@ -323,10 +323,12 @@ class BarrierAccessibilityService : AccessibilityService() {
             return null
         }
         val metrics = resources.displayMetrics
-        val startX = x.coerceIn(SCROLL_DISTANCE_PX, metrics.widthPixels - SCROLL_DISTANCE_PX)
-        val startY = y.coerceIn(SCROLL_DISTANCE_PX, metrics.heightPixels - SCROLL_DISTANCE_PX)
-        val endX = startX - SCROLL_DISTANCE_PX * sign(scrollXDelta)
-        val endY = startY + SCROLL_DISTANCE_PX * sign(scrollYDelta)
+        val distanceX = metrics.widthPixels * WHEEL_SCROLL_FRACTION
+        val distanceY = metrics.heightPixels * WHEEL_SCROLL_FRACTION
+        val startX = x.coerceIn(distanceX, metrics.widthPixels - distanceX)
+        val startY = y.coerceIn(distanceY, metrics.heightPixels - distanceY)
+        val endX = startX - distanceX * sign(scrollXDelta)
+        val endY = startY + distanceY * sign(scrollYDelta)
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
@@ -335,6 +337,86 @@ class BarrierAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(path, 0L, SCROLL_STROKE_DURATION_MS))
             .setDisplayId(DISPLAY_ID)
             .build()
+    }
+
+    /**
+     * Scrolls one page at (x, y) for Page Up and Page Down, when no editable
+     * field has focus.
+     *
+     * The preferred route asks the deepest scrollable view under (x, y) to scroll
+     * one page with `ACTION_SCROLL_FORWARD` (Page Down) or
+     * `ACTION_SCROLL_BACKWARD` (Page Up). The app decides how far that is, so it
+     * does not fling. When no scrollable view is found, or it refuses the action,
+     * this falls back to a swipe ([gesturePageScroll]), which is less exact.
+     *
+     * Runs on the caller's thread. Reads the window tree, which needs
+     * `canRetrieveWindowContent`.
+     *
+     * @return true when either route was accepted.
+     */
+    fun pageScroll(x: Float, y: Float, down: Boolean): Boolean {
+        val root = getRootInActiveWindow()
+        val node = root?.let { findScrollableAt(it, x.toInt(), y.toInt()) }
+        if (node != null) {
+            val action = if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            val accepted = node.performAction(action)
+            log(this, "pageScroll node class=${node.className} down=$down accepted=$accepted")
+            if (accepted) return true
+        } else {
+            log(this, "pageScroll no scrollable node at x=$x y=$y; using swipe")
+        }
+        return gesturePageScroll(x, down)
+    }
+
+    /**
+     * Returns the deepest scrollable node whose screen bounds contain (x, y), or
+     * null. Children are searched before their parent, so a list inside a page
+     * is preferred to the page. The walk stops at [MAX_SCROLL_NODE_SEARCH_DEPTH];
+     * a web view can be deeper than the editable-field search needs. Nodes are not
+     * recycled, matching the other tree walks in this file.
+     */
+    private fun findScrollableAt(node: AccessibilityNodeInfo, x: Int, y: Int, depth: Int = 0): AccessibilityNodeInfo? {
+        if (depth > MAX_SCROLL_NODE_SEARCH_DEPTH) return null
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (!bounds.contains(x, y)) return null
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            findScrollableAt(child, x, y, depth + 1)?.let { return it }
+        }
+        return if (node.isScrollable) node else null
+    }
+
+    /**
+     * Page scroll by swipe, used when no scrollable view accepted the action.
+     * The swipe covers [PAGE_SCROLL_FRACTION] of the display height, centred
+     * vertically, so both ends stay on screen. A short stroke would scroll a
+     * fraction of a page, and a fast one flings past it, which is why the
+     * duration is [PAGE_STROKE_DURATION_MS].
+     *
+     * Page Down moves the content up (finger swipes up), and Page Up moves it
+     * down. Runs on the caller's thread; `dispatchGesture` is asynchronous.
+     *
+     * @return true when the framework accepted the gesture object.
+     */
+    private fun gesturePageScroll(x: Float, down: Boolean): Boolean {
+        val metrics = resources.displayMetrics
+        val distance = metrics.heightPixels * PAGE_SCROLL_FRACTION
+        val centreY = metrics.heightPixels / 2f
+        val startX = x.coerceIn(0f, metrics.widthPixels.toFloat())
+        val startY = if (down) centreY + distance / 2 else centreY - distance / 2
+        val endY = if (down) centreY - distance / 2 else centreY + distance / 2
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(startX, endY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, PAGE_STROKE_DURATION_MS))
+            .setDisplayId(DISPLAY_ID)
+            .build()
+        val accepted = dispatchGesture(gesture, gestureResultCallback, handler)
+        log(this, "pageScroll swipe down=$down x=$x startY=$startY endY=$endY accepted=$accepted")
+        return accepted
     }
 
     /**
@@ -461,7 +543,6 @@ class BarrierAccessibilityService : AccessibilityService() {
                 )
             }
             cursorView?.updatePosition(x, y)
-            logVerbose(this, "cursor overlay show x=$x y=$y")
         }
     }
 
@@ -597,6 +678,17 @@ class BarrierAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * True when an editable node has accessibility focus in the active window.
+     * Used to decide whether host Ctrl+C, Ctrl+X, and Ctrl+V act on a field or
+     * are forwarded to the app as key events (for example a terminal's `^C`).
+     * Returns false when the window tree is unavailable.
+     */
+    fun hasFocusedEditableField(): Boolean {
+        val root = getRootInActiveWindow() ?: return false
+        return findEditableFocusedNode(root) != null
+    }
+
+    /**
      * Copies the focused editable node's text into the Android clipboard via
      * [android.content.ClipboardManager]. Returns the copied text, or null when
      * no focused editable field is present. Used by the host Ctrl+C chord.
@@ -666,15 +758,11 @@ class BarrierAccessibilityService : AccessibilityService() {
             )
         }
 
+        /**
+         * Draws the arrow. Not logged: this runs on every pointer move, and a
+         * per-draw line filled the debug log within a minute of normal use.
+         */
         override fun onDraw(canvas: Canvas) {
-            val location = IntArray(2)
-            getLocationOnScreen(location)
-            logVerbose(
-                this@BarrierAccessibilityService,
-                "cursor overlay draw x=$positionX y=$positionY w=$width h=$height " +
-                    "screenX=${location[0]} screenY=${location[1]} " +
-                    "windowVisibility=$windowVisibility shown=$isShown",
-            )
             if (DEBUG_OVERLAY_FILL) {
                 canvas.drawColor(DEBUG_OVERLAY_FILL_COLOR)
             }
@@ -726,6 +814,7 @@ class BarrierAccessibilityService : AccessibilityService() {
 
         private const val DISPLAY_ID = 0
         private const val MAX_EDITABLE_NODE_SEARCH_DEPTH = 8
+        private const val MAX_SCROLL_NODE_SEARCH_DEPTH = 40
         /**
          * Duration of a tap gesture. `StrokeDescription` rejects a non-positive
          * duration with `IllegalArgumentException: Duration must be positive`, so
@@ -734,7 +823,24 @@ class BarrierAccessibilityService : AccessibilityService() {
         private const val TAP_DURATION_MS = 100L
         private const val SEGMENT_DURATION_MS = 10L
         private const val SCROLL_STROKE_DURATION_MS = 100L
-        private const val SCROLL_DISTANCE_PX = 200f
+        /**
+         * Share of the display size that one wheel notch scrolls. A fixed
+         * 200 px was too slow on a 2340 px tall phone. 40% scrolled a full page
+         * per notch in user testing, so this is 20%, about 2.3 times the old
+         * distance on a 2340 px display. Clamped starts need this to stay below
+         * 0.5 so both ends fit on the display.
+         */
+        private const val WHEEL_SCROLL_FRACTION = 0.2f
+
+        /** Share of the display height that one Page Up or Page Down scrolls. */
+        private const val PAGE_SCROLL_FRACTION = 0.4f
+
+        /**
+         * Duration of a page swipe. A 100 ms swipe over this distance is a fling,
+         * and the app scrolled to the end of the list. 300 ms moves at a speed
+         * closer to a drag, so the distance tracks the stroke.
+         */
+        private const val PAGE_STROKE_DURATION_MS = 300L
         private val CURSOR_WINDOW_MARGIN_PX = 4000f
         private const val CURSOR_WINDOW_X = -1000
         private const val CURSOR_WINDOW_Y = -1000
