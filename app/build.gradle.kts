@@ -8,6 +8,11 @@ plugins {
 // so the release build is left unsigned there (F-Droid signs the built APK itself).
 val releaseKeystoreFile = File("/home/chris/Android/keystore/barrier-release.jks")
 
+// The keystore password is read from the Gradle property `barrierReleaseStorePassword`,
+// set in ~/.gradle/gradle.properties (outside the repository). Never commit it here.
+val releaseStorePassword: String? = project.findProperty("barrierReleaseStorePassword") as String?
+val releaseSigningAvailable = releaseKeystoreFile.exists() && releaseStorePassword != null
+
 android {
     namespace = "com.crrpendlebury.barrierandroid"
     compileSdk = 35
@@ -24,10 +29,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = File("/home/chris/Android/keystore/barrier-release.jks")
-            storePassword = "REDACTED-RELEASE-PASSWORD"
+            storeFile = releaseKeystoreFile
+            storePassword = releaseStorePassword ?: ""
             keyAlias = "barrier"
-            keyPassword = "REDACTED-RELEASE-PASSWORD"
+            keyPassword = releaseStorePassword ?: ""
         }
     }
 
@@ -41,7 +46,7 @@ android {
             // F-Droid's build servers have no release keystore on disk and sign the
             // built APK themselves, so the release build must come out unsigned there.
             // Where the release keystore exists (local), keep the release build signed.
-            signingConfig = if (releaseKeystoreFile.exists()) {
+            signingConfig = if (releaseSigningAvailable) {
                 signingConfigs.getByName("release")
             } else {
                 null
