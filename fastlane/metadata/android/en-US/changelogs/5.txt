@@ -1,0 +1,1 @@
+Wheel scrolling is faster: each notch scrolls a fifth of the screen height. Page Up and Page Down scroll one page in apps that support it. Ctrl+C, Ctrl+X, and Ctrl+V act on text fields only; with no field focused they reach the app as keys, so a terminal gets ^C. Ctrl+Shift+V pastes into terminals. An empty clipboard from the server no longer clears the phone clipboard.

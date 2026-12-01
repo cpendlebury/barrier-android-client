@@ -2,17 +2,17 @@
 
 This page covers installing the current release APK, building/installing the debug APK, and running unit tests. The app connects to a Barrier server and reaches `CONNECTED`, but input injection is limited to discrete gestures and clipboard-based text. Read [Status and limitations](limitations.md) first.
 
-The current public release is 0.1.2, published on GitHub: [GitHub release](https://github.com/cpendlebury/barrier-android-client/releases/tag/0.1.2).
+The current public release is 0.1.3, published on GitHub: [GitHub release](https://github.com/cpendlebury/barrier-android-client/releases/tag/0.1.3).
 
-## Release APK — 0.1.2
+## Release APK — 0.1.3
 
-- Release version: `0.1.2` (`versionCode` 4)
-- APK: [`barrier-android-0.1.2.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.2/barrier-android-0.1.2.apk)
-- SHA-256: `89ee11579d7cf977ede8a1b4f45ab72af0a39f1c814bd5ae21af0c1f5eb97cb0`
+- Release version: `0.1.3` (`versionCode` 5)
+- APK: [`barrier-android-0.1.3.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.3/barrier-android-0.1.3.apk)
+- SHA-256: `a5e3352b12c95878f127317982007a7e20c671cd3fc88ac250602c95111998e6`
 
 Install the release APK directly on the Android device:
 
-1. Open the browser on your Android device and download [`barrier-android-0.1.2.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.2/barrier-android-0.1.2.apk).
+1. Open the browser on your Android device and download [`barrier-android-0.1.3.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.3/barrier-android-0.1.3.apk).
 2. When the download completes, open the notification shade or Downloads and tap the APK, then confirm installation.
 3. If Android prompts, allow installing unknown apps from the browser; on Android 11+ you may need to grant that permission.
 
