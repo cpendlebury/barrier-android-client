@@ -8,7 +8,7 @@ The current public release is 0.1.4, published on GitHub: [GitHub release](https
 
 - Release version: `0.1.4` (`versionCode` 6)
 - APK: [`barrier-android-0.1.4.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.4/barrier-android-0.1.4.apk)
-- SHA-256: `c52ce6c8e08585a82375d98ccaff03b5dac93c4df94b401bdcf08ff822bdcd20`
+- SHA-256: `0890d0474cf88ccb1c844b2149a2d9f63f426702b320f67f58d3b12e6567b986`
 
 Install the release APK directly on the Android device:
 
@@ -50,7 +50,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The launcher label is **BarrierAndroid**. The application id is `com.crrpendlebury.barrierandroid`.
 
-Declared `minSdk` is 22 (Android 5.1), but the app needs Android 7.0 (API 24) at least, because the pointer and scroll paths call `dispatchGesture`, which is API 24. On Android 5.1 and 6.x the first click or scroll is expected to fail. Those releases are not tested. Held drag needs Android 8.0 (API 26); on Android 7.x, drag does nothing and a press is a tap (see [troubleshooting](troubleshooting.md#hold-and-drag-does-nothing)). A future release may raise `minSdk` to 24 to match what the code needs.
+The minimum supported Android version is 7.0 (API 24). The app's `minSdk` is 24, because the pointer and scroll paths call `dispatchGesture`, which is API 24. Android 5.1 and 6.x cannot install the app. Held drag needs Android 8.0 (API 26); on Android 7.x, drag does nothing and a press is a tap (see [troubleshooting](troubleshooting.md#hold-and-drag-does-nothing)).
 
 Tested on:
 

@@ -10,7 +10,7 @@
   returns false until the user toggles it on.
 
   Foreground service: type specialUse with PROPERTY_SPECIAL_USE_FGS_SUBTYPE
-  set to "input injection". The service also calls APIs newer than minSdk 22.
+  set to "input injection". The service also calls APIs newer than minSdk 24.
   See BarrierForegroundService.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

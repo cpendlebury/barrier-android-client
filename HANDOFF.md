@@ -10,7 +10,7 @@
 
 ## Current state (2026-12-02)
 
-- **Release 0.1.4** is published: tag `0.1.4`, `versionCode` 6, signed APK SHA-256 `c52ce6c8e08585a82375d98ccaff03b5dac93c4df94b401bdcf08ff822bdcd20`. Release notes are on the GitHub release page. The previous release was 0.1.3 (`versionCode` 5, SHA-256 `a5e3352b12c95878f127317982007a7e20c671cd3fc88ac250602c95111998e6`). 0.1.2 was `versionCode` 4, SHA-256 `89ee1157…cb0`.
+- **Release 0.1.4** is published: tag `0.1.4` (moved once, after the minSdk 24 commit), `versionCode` 6, `minSdk` 24, signed APK SHA-256 `0890d0474cf88ccb1c844b2149a2d9f63f426702b320f67f58d3b12e6567b986`. The first 0.1.4 APK (`minSdk` 22, SHA-256 `c52ce6c8…bdcd20`) was replaced in place. Anyone who downloaded it before the replacement has the old file, and its checksum no longer matches the published one. Release notes are on the GitHub release page. The previous release was 0.1.3 (`versionCode` 5, SHA-256 `a5e3352b12c95878f127317982007a7e20c671cd3fc88ac250602c95111998e6`). 0.1.2 was `versionCode` 4, SHA-256 `89ee1157…cb0`.
 - **0.1.4 changes**: gestures use only APIs that exist on Android 7 (`buildGesture` guards `setDisplayId`, and held drags fall back to a tap on API 24 and 25); the connection form scrolls; the cursor overlay is a 28 dp window moved with `updateViewLayout`, with coalesced moves; the screen size sent in `DINF` and used for scroll clamps is `getRealMetrics`, which includes the navigation bar.
 - **Confirmed on device for 0.1.4**: Nexus 4 (LineageOS 14.1, Android 7.1.2): no crash on click or scroll; cursor responsive; navigation bar buttons reachable. Pixel 8a (Android 17): no obvious regressions.
 - **Tested devices**: Google Pixel 8a, GrapheneOS, Android 17 (build 2026100201), the primary device. Google Nexus 4 (mako), LineageOS 14.1, Android 7.1.2 (API 25), second device: connects, cursor, clicks, scrolling, and the navigation bar work as of 0.1.4. Held drag does nothing on this phone (documented as a limitation).
@@ -91,4 +91,4 @@
 6. Phone screenshots for F-Droid and the store listing.
 7. Navigation bar on Android 7.x: closed in 0.1.4. The screen size comes from `getRealMetrics` (`BarrierAccessibilityService.realDisplayMetrics`), and the Nexus 4 confirmed the bottom buttons work.
 8. Held drag before API 26: no working path. The stroke-chaining API is API 26, so this needs a different injection approach or an accepted limitation.
-9. `minSdk` is declared as 22, but `dispatchGesture` needs 24. Raise it to 24 (with the docs and the F-Droid recipe) or guard the gesture path for 22 and 23.
+9. `minSdk` is 24, set in 0.1.4 (since `dispatchGesture` needs API 24). The F-Droid recipe does not declare `minSdk`, so it needs no change.
