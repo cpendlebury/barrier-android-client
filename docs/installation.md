@@ -50,11 +50,18 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The launcher label is **BarrierAndroid**. The application id is `com.crrpendlebury.barrierandroid`.
 
-Declared `minSdk` is 22 (Android 5.1). The app has been tested on one device only: a Google Pixel 8a running GrapheneOS on Android 17. Older versions have `SDK_INT` guards for the notification channel (API 26) and the three-argument `startForeground` (API 29), but they are not tested, so do not treat them as supported. The manifest declares the foreground-service subtype that Android 14 requires. See [limitations](limitations.md).
+Declared `minSdk` is 22 (Android 5.1), but the app needs Android 7.0 (API 24) at least, because the pointer and scroll paths call `dispatchGesture`, which is API 24. On Android 5.1 and 6.x the first click or scroll is expected to fail. Those releases are not tested. Held drag needs Android 8.0 (API 26); on Android 7.x, drag does nothing and a press is a tap (see [troubleshooting](troubleshooting.md#hold-and-drag-does-nothing)). A future release may raise `minSdk` to 24 to match what the code needs.
+
+Tested on:
+
+- Google Pixel 8a, GrapheneOS, Android 17 (build 2026100201). Primary device.
+- Google Nexus 4 (mako), LineageOS 14.1, Android 7.1.2 (API 25). Connection, cursor, clicks, and scrolling were checked. The navigation bar buttons and held drag do not work on this phone (see [troubleshooting](troubleshooting.md#the-navigation-bar-buttons-cannot-be-reached)).
+
+The manifest declares the foreground-service subtype that Android 14 requires. See [limitations](limitations.md).
 
 ### Pixel 8a with GrapheneOS
 
-The tested device is a Google Pixel 8a running GrapheneOS on Android 17 (build 2026100201). Notes for that setup:
+The primary test device is a Google Pixel 8a running GrapheneOS on Android 17 (build 2026100201). Notes for that setup:
 
 - Install the APK the same way as on stock Android: open it from the browser's download, and allow installs from that browser when asked.
 - The accessibility toggle and the Barrier keyboard are set in the normal Settings screens. If the accessibility toggle is greyed out, use the restricted-settings steps in [troubleshooting](troubleshooting.md#app-was-denied-access-android-13).

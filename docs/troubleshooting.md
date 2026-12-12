@@ -94,6 +94,27 @@ This is a known limitation. The input path delivers the click to Files, so the c
 
 Workaround: use another file manager, such as Fossify File Manager.
 
+## The navigation bar buttons cannot be reached
+
+Symptom: on an older phone with on-screen Back, Home, and Recents buttons (seen on the Nexus 4 with LineageOS 14.1, Android 7.1.2), the cursor never reaches the three buttons at the bottom of the screen.
+
+Likely cause: the app sends its screen height from `DisplayMetrics.heightPixels`, which on Android 7 leaves out the navigation bar. The server then treats the top of the bar as the bottom of its screen. This has not been confirmed on the device.
+
+Workaround: use the host shortcuts instead.
+
+- Back: right click, or the back side button.
+- Home: Meta+H.
+- Recents: Alt+Tab or Meta+Tab.
+- Notifications: Meta+N. Quick settings: Meta+S.
+
+On a phone with gesture navigation and no bottom bar, this does not apply.
+
+## Hold and drag does nothing
+
+Hold and drag need Android 8.0 (API 26) or newer. On Android 7.x a press is sent as a tap, so clicks work, but holding the button does not drag. Movement still shows the cursor, and the wheel and clicks still work. Dragging an item, selecting text by dragging, or resizing with a drag will not work on these releases. Use the phone's own touch for those. Keeping a button held on older releases would need a different way to inject gestures, which is not implemented.
+
+Check the Android version under **Settings → About phone**. If it is 8.0 or newer and drag still fails, enable Debug logging and look for `drag start` and `drag end` lines.
+
 ## Mouse movement issues
 
 - Mouse movement sends no gesture to the phone; only clicks and scrolls do. The injected position is mirrored onto a visible cursor overlay that adds a translucent window hosting a standard arrow in the accessibility service; the arrow is a classic pointer with a white fill and black outline so it stays visible on light and dark content.

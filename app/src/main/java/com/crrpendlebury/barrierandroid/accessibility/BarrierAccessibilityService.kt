@@ -26,6 +26,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
@@ -113,16 +115,37 @@ class BarrierAccessibilityService : AccessibilityService() {
         }
         dragStroke = if (segment.last) null else newStroke
         gestureInFlight = !segment.last
-        val gesture = GestureDescription.Builder()
-            .addStroke(newStroke)
-            .setDisplayId(DISPLAY_ID)
-            .build()
-        dispatchGesture(gesture, gestureResultCallback, handler)
+        dispatchGesture(buildGesture(newStroke), gestureResultCallback, handler)
+    }
+
+    /**
+     * Wraps one stroke in a gesture. `setDisplayId` is API 30, so it is only
+     * called there. Display 0 is the default display, which the app uses on
+     * every release.
+     */
+    private fun buildGesture(stroke: GestureDescription.StrokeDescription): GestureDescription {
+        val builder = GestureDescription.Builder().addStroke(stroke)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setDisplayId(DISPLAY_ID)
+        }
+        return builder.build()
     }
 
     private var windowManager: WindowManager? = null
 
     private var cursorView: CursorOverlayView? = null
+    private var cursorParams: WindowManager.LayoutParams? = null
+
+    @Volatile
+    private var pendingCursorX = 0f
+
+    @Volatile
+    private var pendingCursorY = 0f
+    private val cursorUpdateQueued = AtomicBoolean(false)
+    private val cursorUpdate = Runnable {
+        cursorUpdateQueued.set(false)
+        applyCursor(pendingCursorX, pendingCursorY)
+    }
 
     /**
      * Tracks the last injected pointer position so relative moves and tap
@@ -245,19 +268,22 @@ class BarrierAccessibilityService : AccessibilityService() {
             // by the caller; the next event retries.
             return false
         }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            // Held strokes (willContinue and continueStroke) are API 26. Before
+            // that, a press is a tap at the press point, as in earlier releases.
+            // Drags do nothing on these releases because no drag is started.
+            BarrierAccessibilityService.log(this, "drag start x=$x y=$y: held drag needs API 26, tapping")
+            return dispatchGesture(tapGesture(x, y), gestureResultCallback, handler)
+        }
         // Opening stroke: a zero-duration-ish tap at the press point, marked
         // willContinue so moves can extend it.
         val path = Path().apply { moveTo(x, y) }
         val stroke = GestureDescription.StrokeDescription(path, 0L, SEGMENT_DURATION_MS, true)
-        val gesture = GestureDescription.Builder()
-            .addStroke(stroke)
-            .setDisplayId(DISPLAY_ID)
-            .build()
         gestureInFlight = true
         dragStroke = stroke
         drag.onDown(x, y)
         BarrierAccessibilityService.log(this, "drag start x=$x y=$y")
-        return dispatchGesture(gesture, gestureResultCallback, handler)
+        return dispatchGesture(buildGesture(stroke), gestureResultCallback, handler)
     }
 
     private fun continueDrag(x: Float, y: Float): Boolean {
@@ -294,10 +320,7 @@ class BarrierAccessibilityService : AccessibilityService() {
 
     private fun tapGesture(x: Float, y: Float): GestureDescription {
         val path = Path().apply { moveTo(x, y) }
-        return GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, TAP_DURATION_MS))
-            .setDisplayId(DISPLAY_ID)
-            .build()
+        return buildGesture(GestureDescription.StrokeDescription(path, 0L, TAP_DURATION_MS))
     }
 
     /**
@@ -333,10 +356,7 @@ class BarrierAccessibilityService : AccessibilityService() {
             moveTo(startX, startY)
             lineTo(endX, endY)
         }
-        return GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, SCROLL_STROKE_DURATION_MS))
-            .setDisplayId(DISPLAY_ID)
-            .build()
+        return buildGesture(GestureDescription.StrokeDescription(path, 0L, SCROLL_STROKE_DURATION_MS))
     }
 
     /**
@@ -410,10 +430,7 @@ class BarrierAccessibilityService : AccessibilityService() {
             moveTo(startX, startY)
             lineTo(startX, endY)
         }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, PAGE_STROKE_DURATION_MS))
-            .setDisplayId(DISPLAY_ID)
-            .build()
+        val gesture = buildGesture(GestureDescription.StrokeDescription(path, 0L, PAGE_STROKE_DURATION_MS))
         val accepted = dispatchGesture(gesture, gestureResultCallback, handler)
         log(this, "pageScroll swipe down=$down x=$x startY=$startY endY=$endY accepted=$accepted")
         return accepted
@@ -494,19 +511,21 @@ class BarrierAccessibilityService : AccessibilityService() {
      * outlives the activity and the foreground service. The overlay draws a
      * standard arrow; it mirrors position but is not a source of pointer events.
      *
-     * The window params mirror Red Moon's shipped overlay: a translucent window
-     * sized to the display plus margin, offset by [CURSOR_WINDOW_X] / [CURSOR_WINDOW_Y]
-     * so it covers the full display, typed `TYPE_ACCESSIBILITY_OVERLAY` while the
-     * service is enabled (application overlay on newer APIs, system overlay
-     * below), flagged `NOT_TOUCHABLE | NOT_FOCUSABLE | LAYOUT_NO_LIMITS |
-     * LAYOUT_IN_SCREEN`, translucent format, and cutout mode. The arrow tip is
-     * placed at the injected position.
+     * The window is sized to the arrow ([cursorSizePx]), not the display, and
+     * the arrow tip is placed at the injected position. Typed
+     * `TYPE_ACCESSIBILITY_OVERLAY` while the service is enabled (application
+     * overlay on newer APIs, system overlay below), flagged `NOT_TOUCHABLE |
+     * NOT_FOCUSABLE | LAYOUT_NO_LIMITS | LAYOUT_IN_SCREEN`, translucent format,
+     * and cutout mode. A full-display window was redrawn on every move, which
+     * was slow on older GPUs. Moves now change only the window origin through
+     * [android.view.WindowManager.updateViewLayout].
      *
-     * Runs on the main thread via the service handler, because
-     * [android.view.WindowManager.addView] must be called on the main thread.
-     * If an overlay is already attached it is repositioned; otherwise one is
-     * created. Safe to call when no overlay exists or the service is not bound.
-     * A failed add is logged as `cursor overlay addView failed` and skipped. It
+     * Only the latest position is kept. Moves that arrive while a main-thread
+     * update is queued are coalesced into that update.
+     *
+     * Window adds and moves run on the main thread via the service handler,
+     * because [android.view.WindowManager.addView] must be called there. A
+     * failed add is logged as `cursor overlay addView failed` and skipped. It
      * never throws, because an exception here would crash the app on the main
      * looper.
      *
@@ -516,34 +535,53 @@ class BarrierAccessibilityService : AccessibilityService() {
      * BadTokenException: token null is not valid).
      */
     fun showCursor(x: Float, y: Float) {
-        handler.post {
-            val wm = resolveWindowManager()
-            val view = cursorView
-            if (view == null) {
-                val params = createCursorLayoutParams()
-                val overlay = CursorOverlayView(this)
-                try {
-                    wm.addView(overlay, params)
-                } catch (t: Throwable) {
-                    // Logged and skipped, not rethrown: this runs on the main
-                    // looper, so a rethrow would crash the whole app and drop the
-                    // Barrier connection. cursorView stays null, so the next
-                    // movement or click retries the add.
-                    BarrierAccessibilityService.log(
-                        this,
-                        "cursor overlay addView failed ${t.javaClass.simpleName}: ${t.message}",
-                    )
-                    return@post
-                }
-                cursorView = overlay
-                overlay.setVisibility(View.VISIBLE)
-                BarrierAccessibilityService.log(
-                    this,
-                    "cursor overlay addView ok attached=${overlay.isAttachedToWindow} type=${params.type} flags=${params.flags} visibility=${overlay.visibility}",
-                )
-            }
-            cursorView?.updatePosition(x, y)
+        pendingCursorX = x
+        pendingCursorY = y
+        if (cursorUpdateQueued.compareAndSet(false, true)) {
+            handler.post(cursorUpdate)
         }
+    }
+
+    private fun applyCursor(x: Float, y: Float) {
+        val view = cursorView
+        val params = cursorParams
+        if (view != null && params != null) {
+            moveCursorWindow(view, params, x, y)
+            return
+        }
+        val wm = resolveWindowManager()
+        val newParams = createCursorLayoutParams(x, y)
+        val overlay = CursorOverlayView(this)
+        try {
+            wm.addView(overlay, newParams)
+        } catch (t: Throwable) {
+            // Logged and skipped, not rethrown: this runs on the main
+            // looper, so a rethrow would crash the whole app and drop the
+            // Barrier connection. cursorView stays null, so the next
+            // movement or click retries the add.
+            BarrierAccessibilityService.log(
+                this,
+                "cursor overlay addView failed ${t.javaClass.simpleName}: ${t.message}",
+            )
+            return
+        }
+        cursorView = overlay
+        cursorParams = newParams
+        overlay.setVisibility(View.VISIBLE)
+        BarrierAccessibilityService.log(
+            this,
+            "cursor overlay addView ok attached=${overlay.isAttachedToWindow} type=${newParams.type} flags=${newParams.flags} visibility=${overlay.visibility}",
+        )
+    }
+
+    private fun moveCursorWindow(view: View, params: WindowManager.LayoutParams, x: Float, y: Float) {
+        val inset = cursorInsetPx().roundToInt()
+        params.x = x.roundToInt() - inset
+        params.y = y.roundToInt() - inset
+        runCatching { resolveWindowManager().updateViewLayout(view, params) }
+            .onFailure {
+                BarrierAccessibilityService.log(this, "cursor overlay move failed ${it.javaClass.simpleName}: ${it.message}")
+            }
     }
 
     /**
@@ -551,8 +589,13 @@ class BarrierAccessibilityService : AccessibilityService() {
      * Runs on the main thread via the service handler. Called from
      * [injectPointer] when a button is released, from the client state listener
      * on disconnect, and from the screensaver callback.
+     *
+     * A queued position update is dropped first, so a show issued after this
+     * hide is not swallowed by the coalesced update.
      */
     fun hideCursor() {
+        handler.removeCallbacks(cursorUpdate)
+        cursorUpdateQueued.set(false)
         handler.post {
             val view = cursorView
             if (view != null) {
@@ -560,9 +603,16 @@ class BarrierAccessibilityService : AccessibilityService() {
                 runCatching { wm.removeView(view) }
             }
             cursorView = null
+            cursorParams = null
             BarrierAccessibilityService.log(this, "cursor overlay hide")
         }
     }
+
+    /** Width and height of the cursor window, in dp. Covers the arrow and its outline. */
+    private fun cursorSizePx(): Float = CURSOR_SIZE_DP * resources.displayMetrics.density
+
+    /** Gap between the window edge and the arrow tip, in px, so the outline is not clipped. */
+    private fun cursorInsetPx(): Float = CURSOR_OUTLINE_DP * resources.displayMetrics.density
 
     private fun resolveWindowManager(): WindowManager {
         val existing = windowManager
@@ -575,23 +625,23 @@ class BarrierAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Builds the cursor overlay window params. Mirrors Red Moon's shipped
-     * overlay window (`Overlay.mLayoutParams`): a translucent window sized to
-     * the display plus margin, offset by [CURSOR_WINDOW_X] / [CURSOR_WINDOW_Y]
-     * so it covers the full display, typed `TYPE_ACCESSIBILITY_OVERLAY` while
-     * the service is enabled (application overlay on newer APIs, system overlay
-     * below), flagged `NOT_TOUCHABLE | NOT_FOCUSABLE | LAYOUT_NO_LIMITS |
-     * LAYOUT_IN_SCREEN`, translucent format, and cutout mode. Uses the
-     * no-argument constructor plus field assignment, as Red Moon does, because
-     * the convenience constructors shift their arguments.
+     * Builds the cursor overlay window params for a window whose origin is
+     * placed so the arrow tip sits at (x, y). Mirrors Red Moon's shipped overlay
+     * window (`Overlay.mLayoutParams`) in its type, flags, format, and cutout
+     * mode, but sizes the window to the arrow. Typed
+     * `TYPE_ACCESSIBILITY_OVERLAY` while the service is enabled (application
+     * overlay on newer APIs, system overlay below). Uses the no-argument
+     * constructor plus field assignment, as Red Moon does, because the
+     * convenience constructors shift their arguments.
      */
-    private fun createCursorLayoutParams(): WindowManager.LayoutParams {
-        val metrics = getResources().displayMetrics
+    private fun createCursorLayoutParams(x: Float, y: Float): WindowManager.LayoutParams {
+        val size = cursorSizePx().roundToInt()
+        val inset = cursorInsetPx().roundToInt()
         return WindowManager.LayoutParams().apply {
-            width = (metrics.widthPixels + CURSOR_WINDOW_MARGIN_PX).toInt()
-            height = (metrics.heightPixels + CURSOR_WINDOW_MARGIN_PX).toInt()
-            x = CURSOR_WINDOW_X
-            y = CURSOR_WINDOW_Y
+            width = size
+            height = size
+            this.x = x.roundToInt() - inset
+            this.y = y.roundToInt() - inset
             type = cursorWindowType()
             flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 .or(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
@@ -732,13 +782,21 @@ class BarrierAccessibilityService : AccessibilityService() {
      * path.
      */
     private inner class CursorOverlayView(context: Context) : View(context) {
-        private var positionX = 0f
-        private var positionY = 0f
+        private val density = resources.displayMetrics.density
+        private val arrow = Path().apply {
+            val scale = CURSOR_SCALE * density
+            val points = CURSOR_OUTLINE_POINTS
+            moveTo(points[0] * scale, points[1] * scale)
+            var index = 2
+            while (index < points.size) {
+                lineTo(points[index] * scale, points[index + 1] * scale)
+                index += 2
+            }
+            close()
+        }
 
-        fun updatePosition(x: Float, y: Float) {
-            positionX = x
-            positionY = y
-            invalidate()
+        init {
+            cursorOutlinePaint.strokeWidth = CURSOR_OUTLINE_DP * density
         }
 
         override fun onAttachedToWindow() {
@@ -759,30 +817,18 @@ class BarrierAccessibilityService : AccessibilityService() {
         }
 
         /**
-         * Draws the arrow. Not logged: this runs on every pointer move, and a
-         * per-draw line filled the debug log within a minute of normal use.
+         * Draws the arrow once per attach. Moves change only the window origin,
+         * so this is not called per pointer move. Not logged.
          */
         override fun onDraw(canvas: Canvas) {
             if (DEBUG_OVERLAY_FILL) {
                 canvas.drawColor(DEBUG_OVERLAY_FILL_COLOR)
             }
-            val density = resources.displayMetrics.density
-            val scale = CURSOR_SCALE * density
-            val path = Path().apply {
-                val points = CURSOR_OUTLINE_POINTS
-                moveTo(points[0] * scale, points[1] * scale)
-                var index = 2
-                while (index < points.size) {
-                    lineTo(points[index] * scale, points[index + 1] * scale)
-                    index += 2
-                }
-                close()
-            }
-            cursorOutlinePaint.strokeWidth = CURSOR_OUTLINE_DP * density
+            val inset = cursorInsetPx()
             canvas.save()
-            canvas.translate(positionX - CURSOR_WINDOW_X, positionY - CURSOR_WINDOW_Y)
-            canvas.drawPath(path, cursorFillPaint)
-            canvas.drawPath(path, cursorOutlinePaint)
+            canvas.translate(inset, inset)
+            canvas.drawPath(arrow, cursorFillPaint)
+            canvas.drawPath(arrow, cursorOutlinePaint)
             canvas.restore()
         }
     }
@@ -841,9 +887,7 @@ class BarrierAccessibilityService : AccessibilityService() {
          * closer to a drag, so the distance tracks the stroke.
          */
         private const val PAGE_STROKE_DURATION_MS = 300L
-        private val CURSOR_WINDOW_MARGIN_PX = 4000f
-        private const val CURSOR_WINDOW_X = -1000
-        private const val CURSOR_WINDOW_Y = -1000
+        private const val CURSOR_SIZE_DP = 28f
         /**
          * Classic pointer outline in design units (tip at the origin, about 12 by
          * 19 units), as x, y pairs. Scaled by [CURSOR_SCALE] and display density.

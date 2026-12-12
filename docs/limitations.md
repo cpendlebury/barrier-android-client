@@ -8,7 +8,12 @@ The app is a working Barrier client for Android. It connects to a Barrier server
 
 The phone does not show the computer's screen. Video is out of scope.
 
-The app is tested on one device so far: a Google Pixel 8a running GrapheneOS on Android 17 (build 2026100201). Behaviour on other phones, other Android versions, and other ROMs is not verified. Screen wake in particular depends on the device.
+The app has been tested on two phones:
+
+- A Google Pixel 8a running GrapheneOS on Android 17 (build 2026100201). This is the primary test device.
+- A Google Nexus 4 (mako) running LineageOS 14.1, which is Android 7.1.2 (API 25). Connecting, cursor movement, clicks, and scrolling were checked on this phone. The app no longer crashes on the first click. The navigation bar and held drag do not work on this phone (see below).
+
+Behaviour on other phones, other Android versions, and other ROMs is not verified. Screen wake in particular depends on the device.
 
 ## Confirmed on a real phone
 
@@ -28,6 +33,8 @@ Confirmed by the maintainer on a Google Pixel 8a running GrapheneOS, over a live
 ### Pointer and gestures
 
 - **There is no real system pointer.** Taps, drags, and scrolls are accessibility gestures (`dispatchGesture`). The framework cannot hold a real button down across calls, so a drag is approximated with a chain of short continuing strokes.
+- **Hold and drag need Android 8.0 (API 26).** The chained strokes use `StrokeDescription` with `willContinue` and `continueStroke`, which do not exist before API 26. On Android 7.x a button press is a tap at the press point, and holding the button does not drag. Clicks still work. This was confirmed on the Nexus 4 (Android 7.1.2).
+- **The navigation bar buttons cannot be reached on Android 7.x.** On the Nexus 4 the cursor does not reach the three software buttons (Back, Home, and Recents) at the bottom of the screen. The app sends the screen size from `DisplayMetrics.heightPixels`, which on Android 7 leaves out the navigation bar. The server then maps its bottom edge to the top of the bar, so the bar is outside the area it can point at. This explanation comes from reading the code and has not been confirmed on the device. Use the host shortcuts instead: Right click or the back side button for Back, Meta+H for Home, and Alt+Tab or Meta+Tab for Recents. See [troubleshooting](troubleshooting.md#the-navigation-bar-buttons-cannot-be-reached).
 - **Scroll distance is a share of the screen.** Each wheel event is a swipe over 100 ms covering 20% of the display height, whatever the size of the host's wheel delta. Horizontal wheel events (`xDelta`) cover 20% of the width. This replaced a fixed 200 px swipe in 0.1.2; the change is not yet confirmed on device.
 - **Page Up and Page Down** scroll one page at the cursor when no editable field has accessibility focus. The first choice is `ACTION_SCROLL_FORWARD` or `ACTION_SCROLL_BACKWARD` on the deepest scrollable view under the cursor, so the app sets the distance. If no such view accepts the action, a 300 ms swipe over 40% of the display height is used. This is not yet confirmed on device. With a field focused they are forwarded as keys. The text input connection is not used for this decision, because it stays open in apps with no focused field. Not yet confirmed on device.
 - **Empty server clipboard is ignored.** A `DCLP` with no data does not overwrite the phone clipboard. The server sends one on screen switches when its own clipboard is empty.

@@ -22,7 +22,8 @@ If the server goes away, the app reconnects with a backoff of 1 s up to 30 s. It
 
 The host's pointer can move onto the phone. A white arrow cursor follows the host pointer over other apps. Movement does not send a gesture, so it does not scroll or type anything by itself.
 
-- **Left click**: a tap at the cursor position. Press and release are a click, and holding the button drags.
+- **Left click**: a tap at the cursor position. Press and release are a click. On Android 8.0 and newer, holding the button drags. On Android 7.x holding does not drag; see [troubleshooting](troubleshooting.md#hold-and-drag-does-nothing).
+- **Navigation bar buttons**: on phones with an on-screen bar, the cursor may not reach its buttons. Use the host shortcuts instead (see [troubleshooting](troubleshooting.md#the-navigation-bar-buttons-cannot-be-reached)).
 - **Middle click**: a tap at the cursor position.
 - **Right click** and the mouse's **back** side button: navigate back (Android Back).
 - **Forward** side button: nothing. Android has no public forward action.

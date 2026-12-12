@@ -9,7 +9,7 @@ An Android **client** for the [Barrier](https://github.com/debauchee/barrier) ke
 
 ## Current status
 
-Version 0.1.3 works with a real Barrier server on a Google Pixel 8a running GrapheneOS. Behaviour confirmed on the phone in 0.1.2 is listed below. The 0.1.3 changes (scroll distance, terminal chords, Page Up and Page Down, empty clipboard handling) are described in the [changelog](fastlane/metadata/android/en-US/changelogs/5.txt) and in [limitations](docs/limitations.md):
+Version 0.1.3 works with a real Barrier server on a Google Pixel 8a running GrapheneOS. It also runs on a Google Nexus 4 with LineageOS 14.1 (Android 7.1.2), with the limits listed below. Behaviour confirmed on the phone in 0.1.2 is listed below. The 0.1.3 changes (scroll distance, terminal chords, Page Up and Page Down, empty clipboard handling) are described in the [changelog](fastlane/metadata/android/en-US/changelogs/5.txt) and in [limitations](docs/limitations.md):
 
 - Connection and handshake with Barrier 2.4.0 (protocol 1.6), over TLS with the server's certificate fingerprint pinned.
 - A visible cursor that follows the host pointer, and left click.
@@ -35,7 +35,7 @@ Known gaps, and what is not verified on other devices, are listed in [Status and
 
 ## Requirements
 
-- Android 5.1 or newer declared (`minSdk` 22). Tested on a Google Pixel 8a running GrapheneOS on Android 17; see [installation](docs/installation.md).
+- Android 7.0 or newer in practice. `minSdk` is declared as 22, but gestures need API 24. Tested on a Google Pixel 8a running GrapheneOS on Android 17, and on a Google Nexus 4 running LineageOS 14.1 (Android 7.1.2); see [installation](docs/installation.md).
 - A Barrier server, v2.4.0 or newer (protocol 1.6), reachable on the network.
 - The accessibility service and the Barrier keyboard enabled by the user. On Android 13+, allow restricted settings for the app first.
 
@@ -73,7 +73,7 @@ See [Usage](docs/usage.md) for the full walkthrough.
 
 ## Known limitations
 
-- **No real system pointer.** Taps, drags, and scrolls are injected as accessibility gestures. The framework cannot hold a button down across calls, so a drag is approximated.
+- **No real system pointer.** Taps, drags, and scrolls are injected as accessibility gestures. The framework cannot hold a button down across calls, so a drag is approximated. Holding a drag needs Android 8.0 or newer. On Android 7.x the navigation bar buttons cannot be reached either. See [limitations](docs/limitations.md).
 - **Scroll distance is a share of the screen.** Each wheel notch swipes 20% of the display height (20% of the width sideways). Some apps ignore injected swipes.
 - **No forward button.** Android has no public forward action.
 - **Keyboard needs the Barrier keyboard.** Keystrokes are delivered through the Barrier input method. App shortcuts such as Ctrl+L need a focused text field.

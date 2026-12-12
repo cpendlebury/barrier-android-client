@@ -78,7 +78,8 @@ Barrier server (TCP, port 24800 by default)
 Pointer injection has three parts:
 
 - `injectPointer` mirrors the position onto a cursor overlay window (`showCursor` / `hideCursor`, a translucent `TYPE_ACCESSIBILITY_OVERLAY` window that draws an arrow). The overlay is a display only; it never produces gestures.
-- `ACTION_DOWN`, `ACTION_MOVE`, and `ACTION_UP` drive a drag. `DragCoalescer` keeps one segment in flight, and each segment is dispatched with `dispatchGesture` and chained with `StrokeDescription.continueStroke`. Movement with no button held sends no gesture.
+- `ACTION_DOWN`, `ACTION_MOVE`, and `ACTION_UP` drive a drag on API 26 and newer. `DragCoalescer` keeps one segment in flight, and each segment is dispatched with `dispatchGesture` and chained with `StrokeDescription.continueStroke`. Movement with no button held sends no gesture. On API 24 and 25, `startDrag` dispatches a tap at the press point instead, and no drag is started, so `ACTION_MOVE` and `ACTION_UP` have nothing to do.
+- `buildGesture` wraps each stroke in a gesture. It calls `Builder.setDisplayId` only on API 30 and newer, since that method does not exist earlier. Every gesture path (tap, drag, scroll, page swipe) goes through it.
 - `ACTION_SCROLL` builds one swipe per wheel event. The swipe direction comes from the sign of the wheel delta and the start is clamped to the screen (`scrollGesture`).
 
 Global actions (`performGlobalAction`) back Home, Back, recents, the notification shade, quick settings, lock screen, and screenshot. They are used for the host shortcuts and the mouse back and right buttons. Keystrokes are not sent through the accessibility service, because the compile SDK exposes no key dispatch; they go through the IME instead.
