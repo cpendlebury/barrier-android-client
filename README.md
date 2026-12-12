@@ -9,7 +9,7 @@ An Android **client** for the [Barrier](https://github.com/debauchee/barrier) ke
 
 ## Current status
 
-Version 0.1.3 works with a real Barrier server on a Google Pixel 8a running GrapheneOS. It also runs on a Google Nexus 4 with LineageOS 14.1 (Android 7.1.2), with the limits listed below. Behaviour confirmed on the phone in 0.1.2 is listed below. The 0.1.3 changes (scroll distance, terminal chords, Page Up and Page Down, empty clipboard handling) are described in the [changelog](fastlane/metadata/android/en-US/changelogs/5.txt) and in [limitations](docs/limitations.md):
+Version 0.1.4 works with a real Barrier server on a Google Pixel 8a running GrapheneOS, and on a Google Nexus 4 with LineageOS 14.1 (Android 7.1.2), with the limits listed below. Behaviour confirmed on the phone in 0.1.2 is listed below. The 0.1.4 changes (Android 7 gesture fix, navigation bar reachable, smaller cursor overlay) are described in the [changelog](fastlane/metadata/android/en-US/changelogs/6.txt) and in [limitations](docs/limitations.md). The 0.1.3 changes (scroll distance, terminal chords, Page Up and Page Down, empty clipboard handling) are in the [0.1.3 changelog](fastlane/metadata/android/en-US/changelogs/5.txt):
 
 - Connection and handshake with Barrier 2.4.0 (protocol 1.6), over TLS with the server's certificate fingerprint pinned.
 - A visible cursor that follows the host pointer, and left click.
@@ -41,9 +41,9 @@ Known gaps, and what is not verified on other devices, are listed in [Status and
 
 ## Quick start
 
-### Install the 0.1.3 release APK
+### Install the 0.1.4 release APK
 
-1. On your Android device, open the browser and download [`barrier-android-0.1.3.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.3/barrier-android-0.1.3.apk) from the [GitHub release](https://github.com/cpendlebury/barrier-android-client/releases/tag/0.1.3).
+1. On your Android device, open the browser and download [`barrier-android-0.1.4.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.4/barrier-android-0.1.4.apk) from the [GitHub release](https://github.com/cpendlebury/barrier-android-client/releases/tag/0.1.4).
 2. When the download completes, open the notification shade or Downloads and tap the APK, then confirm installation.
 3. If Android prompts, allow installing unknown apps from the browser; on Android 11+ you may need to grant that permission.
 4. Open **Settings → Accessibility → BarrierAndroid** and enable the service (grant restricted settings on Android 13+).
@@ -63,7 +63,7 @@ See [Usage](docs/usage.md) for the full walkthrough.
 
 | Document | Description |
 |----------|-------------|
-| [Installation](docs/installation.md) | Install the 0.1.3 release APK or build from source, prerequisites |
+| [Installation](docs/installation.md) | Install the 0.1.4 release APK or build from source, prerequisites |
 | [Usage](docs/usage.md) | Setup, connecting, pointer, scrolling, typing, shortcuts, clipboard |
 | [Configuration](docs/configuration.md) | Server setup, fields, options, timers, TLS |
 | [Troubleshooting](docs/troubleshooting.md) | Common problems and fixes, with the debug log |
@@ -73,7 +73,7 @@ See [Usage](docs/usage.md) for the full walkthrough.
 
 ## Known limitations
 
-- **No real system pointer.** Taps, drags, and scrolls are injected as accessibility gestures. The framework cannot hold a button down across calls, so a drag is approximated. Holding a drag needs Android 8.0 or newer. On Android 7.x the navigation bar buttons cannot be reached either. See [limitations](docs/limitations.md).
+- **No real system pointer.** Taps, drags, and scrolls are injected as accessibility gestures. The framework cannot hold a button down across calls, so a drag is approximated. Holding a drag needs Android 8.0 or newer. On Android 7.x a press is a tap, so holding the button does not drag. See [limitations](docs/limitations.md).
 - **Scroll distance is a share of the screen.** Each wheel notch swipes 20% of the display height (20% of the width sideways). Some apps ignore injected swipes.
 - **No forward button.** Android has no public forward action.
 - **Keyboard needs the Barrier keyboard.** Keystrokes are delivered through the Barrier input method. App shortcuts such as Ctrl+L need a focused text field.

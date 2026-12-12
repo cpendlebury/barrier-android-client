@@ -1,0 +1,1 @@
+Fixes a crash on Android 7 when clicking or scrolling: gestures now use only the APIs that exist on that release. On Android 7 a press is a tap, so holding the button does not drag. The cursor can now reach the navigation bar buttons on phones with an on-screen bar. The cursor overlay is smaller and moves more smoothly.

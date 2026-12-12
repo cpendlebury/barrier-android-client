@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -345,7 +346,7 @@ class BarrierAccessibilityService : AccessibilityService() {
         if (scrollXDelta == 0f && scrollYDelta == 0f) {
             return null
         }
-        val metrics = resources.displayMetrics
+        val metrics = realDisplayMetrics(this)
         val distanceX = metrics.widthPixels * WHEEL_SCROLL_FRACTION
         val distanceY = metrics.heightPixels * WHEEL_SCROLL_FRACTION
         val startX = x.coerceIn(distanceX, metrics.widthPixels - distanceX)
@@ -420,7 +421,7 @@ class BarrierAccessibilityService : AccessibilityService() {
      * @return true when the framework accepted the gesture object.
      */
     private fun gesturePageScroll(x: Float, down: Boolean): Boolean {
-        val metrics = resources.displayMetrics
+        val metrics = realDisplayMetrics(this)
         val distance = metrics.heightPixels * PAGE_SCROLL_FRACTION
         val centreY = metrics.heightPixels / 2f
         val startX = x.coerceIn(0f, metrics.widthPixels.toFloat())
@@ -996,6 +997,20 @@ class BarrierAccessibilityService : AccessibilityService() {
          * stale relative to process death, and this method does not bind
          * the service.
          */
+        /**
+         * Full display size in pixels, including the navigation bar. On Android 7
+         * `resources.displayMetrics` leaves the bar out, so the server's screen
+         * ended above the bar and its Back, Home, and Recents buttons could not
+         * be reached. Used for the `DINF` screen size and for the scroll clamps.
+         */
+        fun realDisplayMetrics(context: Context): DisplayMetrics {
+            val metrics = DisplayMetrics()
+            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+                .defaultDisplay
+                .getRealMetrics(metrics)
+            return metrics
+        }
+
         fun isEnabled(context: Context): Boolean {
             val enabledServices = Settings.Secure.getString(
                 context.contentResolver,

@@ -343,7 +343,7 @@ class BarrierForegroundService : Service() {
             }
             // Advertise the device screen size so the server knows the
             // geometry. Previously both stayed 0 and DINF reported 0x0.
-            val metrics = resources.displayMetrics
+            val metrics = BarrierAccessibilityService.realDisplayMetrics(this)
             newClient.screenWidth = metrics.widthPixels
             newClient.screenHeight = metrics.heightPixels
         }

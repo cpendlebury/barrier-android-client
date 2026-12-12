@@ -2,17 +2,17 @@
 
 This page covers installing the current release APK, building/installing the debug APK, and running unit tests. The app connects to a Barrier server and reaches `CONNECTED`, but input injection is limited to discrete gestures and clipboard-based text. Read [Status and limitations](limitations.md) first.
 
-The current public release is 0.1.3, published on GitHub: [GitHub release](https://github.com/cpendlebury/barrier-android-client/releases/tag/0.1.3).
+The current public release is 0.1.4, published on GitHub: [GitHub release](https://github.com/cpendlebury/barrier-android-client/releases/tag/0.1.4).
 
-## Release APK — 0.1.3
+## Release APK — 0.1.4
 
-- Release version: `0.1.3` (`versionCode` 5)
-- APK: [`barrier-android-0.1.3.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.3/barrier-android-0.1.3.apk)
-- SHA-256: `a5e3352b12c95878f127317982007a7e20c671cd3fc88ac250602c95111998e6`
+- Release version: `0.1.4` (`versionCode` 6)
+- APK: [`barrier-android-0.1.4.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.4/barrier-android-0.1.4.apk)
+- SHA-256: `c52ce6c8e08585a82375d98ccaff03b5dac93c4df94b401bdcf08ff822bdcd20`
 
 Install the release APK directly on the Android device:
 
-1. Open the browser on your Android device and download [`barrier-android-0.1.3.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.3/barrier-android-0.1.3.apk).
+1. Open the browser on your Android device and download [`barrier-android-0.1.4.apk`](https://github.com/cpendlebury/barrier-android-client/releases/download/0.1.4/barrier-android-0.1.4.apk).
 2. When the download completes, open the notification shade or Downloads and tap the APK, then confirm installation.
 3. If Android prompts, allow installing unknown apps from the browser; on Android 11+ you may need to grant that permission.
 
@@ -55,7 +55,7 @@ Declared `minSdk` is 22 (Android 5.1), but the app needs Android 7.0 (API 24) at
 Tested on:
 
 - Google Pixel 8a, GrapheneOS, Android 17 (build 2026100201). Primary device.
-- Google Nexus 4 (mako), LineageOS 14.1, Android 7.1.2 (API 25). Connection, cursor, clicks, and scrolling were checked. The navigation bar buttons and held drag do not work on this phone (see [troubleshooting](troubleshooting.md#the-navigation-bar-buttons-cannot-be-reached)).
+- Google Nexus 4 (mako), LineageOS 14.1, Android 7.1.2 (API 25). Connection, cursor, clicks, scrolling, and the navigation bar buttons were checked in 0.1.4. Held drag does not work on this phone (see [troubleshooting](troubleshooting.md#hold-and-drag-does-nothing)).
 
 The manifest declares the foreground-service subtype that Android 14 requires. See [limitations](limitations.md).
 

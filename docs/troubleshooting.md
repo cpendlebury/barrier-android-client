@@ -96,11 +96,11 @@ Workaround: use another file manager, such as Fossify File Manager.
 
 ## The navigation bar buttons cannot be reached
 
-Symptom: on an older phone with on-screen Back, Home, and Recents buttons (seen on the Nexus 4 with LineageOS 14.1, Android 7.1.2), the cursor never reaches the three buttons at the bottom of the screen.
+Symptom: on an older phone with on-screen Back, Home, and Recents buttons (seen on the Nexus 4 with LineageOS 14.1, Android 7.1.2), the cursor cannot reach the three buttons at the bottom of the screen. This happened up to 0.1.3.
 
-Likely cause: the app sends its screen height from `DisplayMetrics.heightPixels`, which on Android 7 leaves out the navigation bar. The server then treats the top of the bar as the bottom of its screen. This has not been confirmed on the device.
+Cause: the app sent its screen height from `DisplayMetrics.heightPixels`, which on Android 7 leaves out the navigation bar. The server then treated the top of the bar as the bottom of its screen. From 0.1.4 the app reports the full display size from `getRealMetrics`, which includes the bar. This is confirmed on the Nexus 4.
 
-Workaround: use the host shortcuts instead.
+If the bar still cannot be reached on 0.1.4, report the device model and Android version. Until then, use the host shortcuts:
 
 - Back: right click, or the back side button.
 - Home: Meta+H.
